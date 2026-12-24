@@ -649,11 +649,18 @@ static int call_driver_probe(struct device *dev, const struct device_driver *drv
 	return ret;
 }
 
+/* Saga bring-up: name each probe before it runs (kernel arg bringup_probe_debug=1) */
+bool bringup_probe_debug;
+core_param(bringup_probe_debug, bringup_probe_debug, bool, 0644);
+
 static int really_probe(struct device *dev, const struct device_driver *drv)
 {
 	bool test_remove = IS_ENABLED(CONFIG_DEBUG_TEST_DRIVER_REMOVE) &&
 			   !drv->suppress_bind_attrs;
 	int ret, link_ret;
+
+	if (bringup_probe_debug)
+		pr_info("bringup: probing %s with %s\n", dev_name(dev), drv->name);
 
 	if (defer_all_probes) {
 		/*

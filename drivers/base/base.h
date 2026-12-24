@@ -11,6 +11,7 @@
  *
  */
 #include <linux/notifier.h>
+#include <linux/init.h>
 
 /**
  * struct subsys_private - structure to hold the private to the driver core
@@ -186,8 +187,11 @@ static inline bool dev_has_sync_state(struct device *dev)
 	return false;
 }
 
+extern bool bringup_probe_debug;
 static inline void dev_sync_state(struct device *dev)
 {
+	if (bringup_probe_debug)
+		pr_info("bringup: sync_state %s\n", dev_name(dev));
 	if (dev->bus->sync_state)
 		dev->bus->sync_state(dev);
 	else if (dev->driver && dev->driver->sync_state)
