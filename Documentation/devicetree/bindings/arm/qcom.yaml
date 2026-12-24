@@ -1141,6 +1141,7 @@ properties:
 
       - items:
           - enum:
+              - osom,ingot
               - xiaomi,diting
           - const: qcom,sm8475
 
