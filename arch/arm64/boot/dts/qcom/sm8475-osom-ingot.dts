@@ -4,7 +4,8 @@
  *
  * First-light device tree for omamobile: boot framebuffer console, buttons,
  * RPMh regulators and the USB port as a peripheral (gadget networking).
- * UFS, the display controller, GPU and remote processors stay disabled
+ * UFS is enabled (behind the initramfs storage guard); the display
+ * controller, GPU and remote processors stay disabled
  * until each passes its own gate.
  *
  * Board values come from LineageOS android_kernel_osom_sm8475-devicetrees
@@ -490,6 +491,25 @@
 	 * config registers hangs the SoC.
 	 */
 	gpio-reserved-ranges = <36 4>;
+};
+
+&ufs_mem_hc {
+	/* cape-qrd.dtsi / sm8475-xiaomi-diting.dts */
+	reset-gpios = <&tlmm 210 GPIO_ACTIVE_LOW>;
+
+	vcc-supply = <&vreg_l7b_2p5>;
+	vcc-max-microamp = <1100000>;
+	vccq-supply = <&vreg_l9b_1p2>;
+	vccq-max-microamp = <1200000>;
+
+	status = "okay";
+};
+
+&ufs_mem_phy {
+	vdda-phy-supply = <&vreg_l5b_0p88>;
+	vdda-pll-supply = <&vreg_l10c_1p2>;
+
+	status = "okay";
 };
 
 &usb_1 {
