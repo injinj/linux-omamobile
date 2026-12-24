@@ -73,6 +73,23 @@
 		};
 	};
 
+	/*
+	 * First light: hold the display votes ABL left for its continuous
+	 * splash. Nothing in this DT drives MDSS yet, so with no consumer the
+	 * interconnect and RPMh power-domain providers reach sync_state at the
+	 * end of boot and drop the MMNOC bandwidth and MMCX corner; the MDP
+	 * stops scanning out, the command-mode panel freezes on its last frame
+	 * and then goes dark. This node has no driver, so with
+	 * fw_devlink.sync_state=strict on the command line those providers
+	 * never sync and keep ABL's votes. Drop it once MDSS is enabled.
+	 */
+	display-hold {
+		compatible = "osom,ingot-display-hold";
+		interconnects = <&mmss_noc MASTER_MDP_DISP 0 &mc_virt SLAVE_EBI1_DISP 0>,
+				<&mmss_noc MASTER_MDP 0 &mc_virt SLAVE_EBI1 0>;
+		power-domains = <&rpmhpd RPMHPD_MMCX>;
+	};
+
 	gpio-keys {
 		compatible = "gpio-keys";
 
@@ -466,6 +483,15 @@
 	status = "okay";
 };
 
+&tlmm {
+	/*
+	 * GPIOs 36-39 are owned by TrustZone (downstream cape.dtsi
+	 * qcom,gpios-reserved, confirmed in the live FDT); touching their
+	 * config registers hangs the SoC.
+	 */
+	gpio-reserved-ranges = <36 4>;
+};
+
 &usb_1 {
 	/* eUSB2 only for first light: no USB3/DP, no role switch yet */
 	dr_mode = "peripheral";
@@ -485,4 +511,9 @@
 	phys = <&eusb2_repeater>;
 
 	status = "okay";
+};
+
+/* Not yet: dispcc's probe reconfigures the display PLL ABL is scanning out from */
+&dispcc {
+	status = "disabled";
 };
