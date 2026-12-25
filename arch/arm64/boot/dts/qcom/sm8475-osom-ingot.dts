@@ -645,6 +645,12 @@
 	status = "okay";
 };
 
+&remoteproc_adsp {
+	/* squashed from the stock NON-HLOS adsp.mdt + adsp.bNN */
+	firmware-name = "qcom/sm8475/osom/ingot/adsp.mbn";
+	status = "okay";
+};
+
 &tlmm {
 	/*
 	 * GPIOs 36-39 are owned by TrustZone (downstream cape.dtsi
