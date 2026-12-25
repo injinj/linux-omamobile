@@ -332,6 +332,9 @@ struct qcom_battmgr {
 	struct qcom_battmgr_usb usb;
 	struct qcom_battmgr_wireless wireless;
 
+	/* Last USB_MOISTURE_DET_STS the firmware reported */
+	bool moisture_detected;
+
 	struct work_struct enable_work;
 
 	/*
@@ -1516,6 +1519,9 @@ static void qcom_battmgr_sm8350_callback(struct qcom_battmgr *battmgr,
 		case USB_TYPE:
 			battmgr->usb.usb_type = le32_to_cpu(resp->intval.value);
 			break;
+		case USB_MOISTURE_DET_STS:
+			battmgr->moisture_detected = !!le32_to_cpu(resp->intval.value);
+			break;
 		default:
 			dev_warn(battmgr->dev, "unknown property %#x\n", property);
 			break;
@@ -1584,6 +1590,51 @@ static void qcom_battmgr_callback(const void *data, size_t len, void *priv)
 		qcom_battmgr_sm8350_callback(battmgr, data, len);
 }
 
+static bool qcom_battmgr_has_moisture_det(struct qcom_battmgr *battmgr)
+{
+	return battmgr->variant == QCOM_BATTMGR_SM8350 ||
+	       battmgr->variant == QCOM_BATTMGR_SM8550;
+}
+
+static ssize_t moisture_detected_show(struct device *dev,
+				      struct device_attribute *attr, char *buf)
+{
+	struct qcom_battmgr *battmgr = dev_get_drvdata(dev);
+	int ret;
+
+	if (!battmgr->service_up)
+		return -EAGAIN;
+
+	mutex_lock(&battmgr->lock);
+	ret = qcom_battmgr_request_property(battmgr, BATTMGR_USB_PROPERTY_GET,
+					    USB_MOISTURE_DET_STS, 0);
+	mutex_unlock(&battmgr->lock);
+	if (ret)
+		return ret;
+
+	return sysfs_emit(buf, "%d\n", battmgr->moisture_detected);
+}
+static DEVICE_ATTR_RO(moisture_detected);
+
+static struct attribute *qcom_battmgr_moisture_attrs[] = {
+	&dev_attr_moisture_detected.attr,
+	NULL
+};
+
+static umode_t qcom_battmgr_moisture_is_visible(struct kobject *kobj,
+						struct attribute *attr, int n)
+{
+	struct qcom_battmgr *battmgr = dev_get_drvdata(kobj_to_dev(kobj));
+
+	return qcom_battmgr_has_moisture_det(battmgr) ? attr->mode : 0;
+}
+
+static const struct attribute_group qcom_battmgr_moisture_group = {
+	.attrs = qcom_battmgr_moisture_attrs,
+	.is_visible = qcom_battmgr_moisture_is_visible,
+};
+__ATTRIBUTE_GROUPS(qcom_battmgr_moisture);
+
 static void qcom_battmgr_enable_worker(struct work_struct *work)
 {
 	struct qcom_battmgr *battmgr = container_of(work, struct qcom_battmgr, enable_work);
@@ -1640,6 +1691,7 @@ static int qcom_battmgr_probe(struct auxiliary_device *adev,
 		return -ENOMEM;
 
 	battmgr->dev = dev;
+	dev_set_drvdata(dev, battmgr);
 
 	psy_cfg.drv_data = battmgr;
 	psy_cfg.fwnode = dev_fwnode(&adev->dev);
@@ -1738,6 +1790,9 @@ static struct auxiliary_driver qcom_battmgr_driver = {
 	.name = "pmic_glink_power_supply",
 	.probe = qcom_battmgr_probe,
 	.id_table = qcom_battmgr_id_table,
+	.driver = {
+		.dev_groups = qcom_battmgr_moisture_groups,
+	},
 };
 
 module_auxiliary_driver(qcom_battmgr_driver);

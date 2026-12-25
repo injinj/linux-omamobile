@@ -1,0 +1,12 @@
+What:		/sys/bus/auxiliary/devices/pmic_glink.power-supply.<N>/moisture_detected
+Date:		December 2026
+KernelVersion:	7.4
+Contact:	Chris Anderson <gchrisanderson@gmail.com>
+Description:
+		Reading asks the battery manager firmware whether it
+		currently sees moisture or debris in the USB-C port and
+		returns 1 if it does, 0 if not. Returns -EAGAIN while the
+		firmware is not running. Detection itself, and what the
+		firmware does on it, are left to the firmware.
+
+		Present on the SM8350 and SM8550 message formats.
