@@ -81,6 +81,9 @@
 };
 
 &gpu {
+	/* Adreno 730v3: downstream kgsl qcom,chipid = <0x07030002> */
+	compatible = "qcom,adreno-730.2", "qcom,adreno";
+
 	/*
 	 * SM8475 Adreno 730v3 levels, from the vendor kgsl qcom,gpu-pwrlevels
 	 * (frequency and RPMh corner per level).

@@ -555,6 +555,15 @@
 	status = "okay";
 };
 
+&gpu {
+	status = "okay";
+};
+
+&gpu_zap_shader {
+	/* signed, from the factory NON-HLOS.bin image/a730_zap.mbn */
+	firmware-name = "qcom/sm8475/osom/ingot/a730_zap.mbn";
+};
+
 &mdss {
 	status = "okay";
 };
