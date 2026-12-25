@@ -997,7 +997,9 @@
 	pinctrl-0 = <&dmic01_default>, <&dmic67_default>;
 	pinctrl-names = "default";
 	vdd-micb-supply = <&vreg_s10b_1p8>;
-	qcom,dmic-sample-rate = <600000>;
+	/* stock VA uses 600 kHz for LPI only; these DMICs stay silent below
+	 * the 2.4 MHz the stock TX path runs them at */
+	qcom,dmic-sample-rate = <2400000>;
 	status = "okay";
 };
 
