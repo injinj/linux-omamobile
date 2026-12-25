@@ -195,6 +195,17 @@
 		regulator-always-on;
 		regulator-boot-on;
 	};
+
+	pmic-glink {
+		/*
+		 * The ADSP's battery manager: battery and charger (and UCSI,
+		 * altmode). No USB-C connector yet: USB stays peripheral-only,
+		 * with no role switch, for first light.
+		 */
+		compatible = "qcom,sm8450-pmic-glink", "qcom,pmic-glink";
+		#address-cells = <1>;
+		#size-cells = <0>;
+	};
 };
 
 &apps_rsc {
