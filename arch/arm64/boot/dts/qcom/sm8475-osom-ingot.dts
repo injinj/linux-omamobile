@@ -233,6 +233,12 @@
 		compatible = "qcom,sm8450-pmic-glink", "qcom,pmic-glink";
 		#address-cells = <1>;
 		#size-cells = <0>;
+		/*
+		 * The firmware sends no altmode orientation notifications; the
+		 * PMIC drives the CC orientation on GPIO 91 (stock
+		 * usb3phy_portselect, read by the stock redriver driver)
+		 */
+		orientation-gpios = <&tlmm 91 GPIO_ACTIVE_HIGH>;
 
 		connector@0 {
 			compatible = "usb-c-connector";
