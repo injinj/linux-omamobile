@@ -661,6 +661,15 @@
 	status = "okay";
 };
 
+&remoteproc_slpi {
+	/*
+	 * stock NON-HLOS slpi.mdt + slpi.bNN: the sensors (SSC) run on it
+	 * and reach userspace over QRTR and fastrpc (sdsp)
+	 */
+	firmware-name = "qcom/sm8475/osom/ingot/slpi.mbn";
+	status = "okay";
+};
+
 &remoteproc_mpss {
 	/*
 	 * stock NON-HLOS modem.mdt + modem.bNN. Not started at probe
