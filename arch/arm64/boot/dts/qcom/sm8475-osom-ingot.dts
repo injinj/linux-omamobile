@@ -653,6 +653,14 @@
 	status = "okay";
 };
 
+&ipa {
+	/* AP loads the GSI firmware: stock NON-HLOS ipa_fws.mdt + ipa_fws.bNN */
+	qcom,gsi-loader = "self";
+	memory-region = <&ipa_fw_mem>;
+	firmware-name = "qcom/sm8475/osom/ingot/ipa_fws.mbn";
+	status = "okay";
+};
+
 &remoteproc_mpss {
 	/*
 	 * stock NON-HLOS modem.mdt + modem.bNN. Not started at probe
