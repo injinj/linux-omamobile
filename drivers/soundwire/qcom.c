@@ -1719,25 +1719,6 @@ static void qcom_swrm_remove(struct platform_device *pdev)
 	clk_disable_unprepare(ctrl->hclk);
 }
 
-static void qcom_swrm_reset_and_enumerate(struct qcom_swrm_ctrl *ctrl)
-{
-	reinit_completion(&ctrl->enumeration);
-	ctrl->reg_write(ctrl, SWRM_COMP_SW_RESET, 0x01);
-	usleep_range(100, 105);
-
-	qcom_swrm_init(ctrl);
-
-	usleep_range(100, 105);
-	if (!swrm_wait_for_frame_gen_enabled(ctrl))
-		dev_err(ctrl->dev, "link failed to connect\n");
-
-	/* wait for hw enumeration to complete */
-	wait_for_completion_timeout(&ctrl->enumeration,
-				    msecs_to_jiffies(TIMEOUT_MS));
-	qcom_swrm_get_device_status(ctrl);
-	sdw_handle_slave_status(&ctrl->bus, ctrl->status);
-}
-
 static int __maybe_unused swrm_runtime_resume(struct device *dev)
 {
 	struct qcom_swrm_ctrl *ctrl = dev_get_drvdata(dev);
@@ -1751,7 +1732,21 @@ static int __maybe_unused swrm_runtime_resume(struct device *dev)
 	clk_prepare_enable(ctrl->hclk);
 
 	if (ctrl->clock_stop_not_supported) {
-		qcom_swrm_reset_and_enumerate(ctrl);
+		reinit_completion(&ctrl->enumeration);
+		ctrl->reg_write(ctrl, SWRM_COMP_SW_RESET, 0x01);
+		usleep_range(100, 105);
+
+		qcom_swrm_init(ctrl);
+
+		usleep_range(100, 105);
+		if (!swrm_wait_for_frame_gen_enabled(ctrl))
+			dev_err(ctrl->dev, "link failed to connect\n");
+
+		/* wait for hw enumeration to complete */
+		wait_for_completion_timeout(&ctrl->enumeration,
+					    msecs_to_jiffies(TIMEOUT_MS));
+		qcom_swrm_get_device_status(ctrl);
+		sdw_handle_slave_status(&ctrl->bus, ctrl->status);
 	} else {
 		reset_control_reset(ctrl->audio_cgcr);
 
@@ -1780,21 +1775,6 @@ static int __maybe_unused swrm_runtime_resume(struct device *dev)
 		usleep_range(100, 105);
 		if (!swrm_wait_for_frame_gen_enabled(ctrl))
 			dev_err(ctrl->dev, "link failed to connect\n");
-
-		/*
-		 * The controller can lose its state while the clock is stopped
-		 * (the LPASS WSA macro on SM8450/SM8475), and the Peripherals
-		 * then come back unenumerated, as Device 0, which leaving clock
-		 * stop cannot reach. Reset and enumerate them again, as when
-		 * clock stop is not supported.
-		 */
-		qcom_swrm_get_device_status(ctrl);
-		if ((ctrl->slave_status & SWRM_MCP_SLV_STATUS_MASK) != SDW_SLAVE_UNATTACHED) {
-			dev_info(ctrl->dev,
-				 "Peripherals unenumerated after clock stop, enumerating again\n");
-			qcom_swrm_reset_and_enumerate(ctrl);
-			return 0;
-		}
 
 		ret = sdw_bus_exit_clk_stop(&ctrl->bus);
 		if (ret < 0)
