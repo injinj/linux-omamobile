@@ -42,6 +42,7 @@ struct csiphy_lanes_cfg {
 
 struct csiphy_csi2_cfg {
 	struct csiphy_lanes_cfg lane_cfg;
+	bool is_cphy;
 };
 
 struct csiphy_config {
@@ -91,6 +92,8 @@ struct csiphy_subdev_resources {
 struct csiphy_device_regs {
 	const struct csiphy_lane_regs *lane_regs;
 	int lane_array_size;
+	const struct csiphy_lane_regs *cphy_lane_regs;
+	int cphy_lane_array_size;
 	u32 offset;
 	u32 common_status_offset;
 };

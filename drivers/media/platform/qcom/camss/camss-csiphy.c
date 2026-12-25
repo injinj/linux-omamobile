@@ -163,9 +163,14 @@ static int csiphy_set_clock_rates(struct csiphy_device *csiphy)
 					break;
 
 			if (j == clock->nfreqs) {
-				dev_err(dev,
-					"Pixel clock is too high for CSIPHY\n");
-				return -EINVAL;
+				/* Timer clocks cap below high C-PHY link_freq/4 */
+				if (strstr(clock->name, "timer")) {
+					j = clock->nfreqs - 1;
+				} else {
+					dev_err(dev,
+						"Pixel clock is too high for CSIPHY\n");
+					return -EINVAL;
+				}
 			}
 
 			/* if sensor pixel clock is not available */
