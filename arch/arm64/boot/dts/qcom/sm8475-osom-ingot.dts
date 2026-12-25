@@ -698,6 +698,14 @@
 	status = "okay";
 };
 
+&pmk8350_rtc {
+	/*
+	 * Read-only, as on other Qualcomm phones: the bootloader owns
+	 * the RTC registers. Userspace keeps the offset to wall time.
+	 */
+	status = "okay";
+};
+
 &pm8350_gpios {
 	vol_up_n: vol-up-n-state {
 		pins = "gpio6";
