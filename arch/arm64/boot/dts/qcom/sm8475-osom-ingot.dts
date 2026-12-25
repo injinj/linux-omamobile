@@ -36,11 +36,12 @@
 
 /*
  * Downstream (cape.dtsi) differs from sm8450.dtsi here: xbl_ramdump is
- * 0x1c0000 at 0x80640000 and covers sm8450's xbl_sc at 0x807c0000, and
- * rmtfs is allocated dynamically (qcom,rmtfs_sharedmem, size 0x280000).
- * rmtfs comes back with the modem.
+ * 0x1c0000 at 0x80640000 and covers sm8450's xbl_sc at 0x807c0000. rmtfs
+ * is allocated dynamically there (qcom,rmtfs_sharedmem, size 0x280000);
+ * sm8450.dtsi's fixed rmtfs_mem at 0x9fd00000 is the same size and lies in
+ * RAM that stock leaves free (between camera_mem and xbl_sc_mem2), so it
+ * is kept.
  */
-/delete-node/ &rmtfs_mem;
 /delete-node/ &xbl_sc_mem;
 
 &xbl_ramdump_mem {
@@ -647,8 +648,18 @@
 };
 
 &remoteproc_adsp {
-	/* squashed from the stock NON-HLOS adsp.mdt + adsp.bNN */
+	/* stock NON-HLOS adsp.mdt + adsp.bNN (tools/extract-vendor-firmware -d ingot) */
 	firmware-name = "qcom/sm8475/osom/ingot/adsp.mbn";
+	status = "okay";
+};
+
+&remoteproc_mpss {
+	/*
+	 * stock NON-HLOS modem.mdt + modem.bNN. Not started at probe
+	 * (auto_boot is off for sm8450-mpss-pas): userspace starts it once
+	 * rmtfs serves the EFS.
+	 */
+	firmware-name = "qcom/sm8475/osom/ingot/modem.mbn";
 	status = "okay";
 };
 
