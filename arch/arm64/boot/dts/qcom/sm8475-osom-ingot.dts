@@ -21,6 +21,7 @@
 /dts-v1/;
 
 #include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/media/video-interfaces.h>
 #include <dt-bindings/input/input.h>
 #include <dt-bindings/pinctrl/qcom,pmic-gpio.h>
 #include <dt-bindings/regulator/qcom,rpmh-regulator.h>
@@ -774,6 +775,18 @@
 	vdda-phy-supply = <&vreg_l5b_0p88>;
 	vdda-pll-supply = <&vreg_l10c_1p2>;
 	status = "okay";
+
+	ports {
+		/* front IMX481, stock csiphy-sd-index 5, 4 D-PHY lanes */
+		port@5 {
+			csiphy5_ep: endpoint {
+				clock-lanes = <7>;
+				data-lanes = <0 1 2 3>;
+				bus-type = <MEDIA_BUS_TYPE_CSI2_DPHY>;
+				remote-endpoint = <&cam_front_ep>;
+			};
+		};
+	};
 };
 
 &cci0 {
@@ -782,6 +795,35 @@
 
 &cci1 {
 	status = "okay";
+};
+
+&cci1_i2c0 {
+	/* Front: Sony IMX481, stock qcom,cam-sensor2 (CCI1 master 0, CSIPHY5) */
+	camera@1a {
+		compatible = "sony,imx481";
+		reg = <0x1a>;
+
+		clocks = <&camcc CAM_CC_MCLK5_CLK>;
+		assigned-clocks = <&camcc CAM_CC_MCLK5_CLK>;
+		assigned-clock-rates = <19200000>;
+		pinctrl-0 = <&cam_mclk5_default>;
+		pinctrl-names = "default";
+		reset-gpios = <&tlmm 118 GPIO_ACTIVE_LOW>;
+
+		vio-supply = <&vreg_l3j_1p8>;
+		vana-supply = <&vreg_l5j_2p8>;
+		vdig-supply = <&vreg_l1j_1p056>;
+
+		orientation = <0>;	/* front */
+
+		port {
+			cam_front_ep: endpoint {
+				data-lanes = <1 2 3 4>;
+				link-frequencies = /bits/ 64 <654080000 870000000 283200000>;
+				remote-endpoint = <&csiphy5_ep>;
+			};
+		};
+	};
 };
 
 &pmk8350_rtc {
