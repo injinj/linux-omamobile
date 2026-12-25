@@ -228,7 +228,7 @@
 		/*
 		 * The ADSP's battery manager: battery and charger (and UCSI,
 		 * altmode). The connector links the USB HS role switch and
-		 * the FSA4480 (SBU, USB-C analog audio); no SS lanes yet.
+		 * the FSA4480 (SBU, USB-C analog audio); SS lanes through the NB7VPQ904M redriver.
 		 */
 		compatible = "qcom,sm8450-pmic-glink", "qcom,pmic-glink";
 		#address-cells = <1>;
@@ -249,6 +249,14 @@
 
 					pmic_glink_hs_in: endpoint {
 						remote-endpoint = <&usb_1_dwc3_hs>;
+					};
+				};
+
+				port@1 {
+					reg = <1>;
+
+					pmic_glink_ss_in: endpoint {
+						remote-endpoint = <&redriver_usb_con_ss>;
 					};
 				};
 
@@ -706,6 +714,40 @@
 		port {
 			fsa4480_sbu_mux: endpoint {
 				remote-endpoint = <&pmic_glink_sbu>;
+			};
+		};
+	};
+
+	/*
+	 * stock: "onnn,redriver" at 0x1c (NB7VPQ904M), USB3/DP lanes between
+	 * the QMP combo PHY and the connector; always powered, no supply
+	 */
+	typec-mux@1c {
+		compatible = "onnn,nb7vpq904m";
+		reg = <0x1c>;
+
+		retimer-switch;
+		orientation-switch;
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@0 {
+				reg = <0>;
+
+				redriver_usb_con_ss: endpoint {
+					remote-endpoint = <&pmic_glink_ss_in>;
+				};
+			};
+
+			port@1 {
+				reg = <1>;
+
+				redriver_phy_con_ss: endpoint {
+					remote-endpoint = <&usb_1_qmpphy_out>;
+					data-lanes = <0 1 2 3>;
+				};
 			};
 		};
 	};
@@ -1283,18 +1325,27 @@
 
 &usb_1 {
 	/*
-	 * eUSB2 only: no USB3/DP yet. Dual role, switched by UCSI through
-	 * the pmic-glink connector; start as a peripheral for the USB
-	 * network link.
+	 * Dual role, switched by UCSI through the pmic-glink connector; start
+	 * as a peripheral for the USB network link.
 	 */
 	role-switch-default-mode = "peripheral";
-	maximum-speed = "high-speed";
-	qcom,select-utmi-as-pipe-clk;
-
-	phys = <&usb_1_hsphy>;
-	phy-names = "usb2-phy";
 
 	status = "okay";
+};
+
+&usb_1_qmpphy {
+	/* SM8475 init sequence: the SM8450 one times out */
+	compatible = "qcom,sm8475-qmp-usb3-dp-phy";
+
+	/* stock ssphy@88e8000: vdd L1B 0.912 V, core L10C 1.2 V */
+	vdda-phy-supply = <&vreg_l1b_0p91>;
+	vdda-pll-supply = <&vreg_l10c_1p2>;
+
+	status = "okay";
+};
+
+&usb_1_qmpphy_out {
+	remote-endpoint = <&redriver_phy_con_ss>;
 };
 
 &usb_1_dwc3_hs {
