@@ -423,6 +423,33 @@
 	};
 };
 
+&i2c4 {
+	clock-frequency = <400000>;
+
+	status = "okay";
+
+	/*
+	 * FocalTech FT3519 (downstream cape-qrd.dtsi focaltech@38,
+	 * ic-type 0x35190489); register-compatible with the FT3518.
+	 */
+	touchscreen@38 {
+		compatible = "focaltech,ft3518";
+		reg = <0x38>;
+
+		interrupts-extended = <&tlmm 21 IRQ_TYPE_LEVEL_LOW>;
+		reset-gpios = <&tlmm 20 GPIO_ACTIVE_LOW>;
+
+		vcc-supply = <&vreg_l3c_3p0>;
+		iovcc-supply = <&vreg_l8c_1p8>;
+
+		pinctrl-0 = <&ts_active>;
+		pinctrl-names = "default";
+
+		touchscreen-size-x = <1080>;
+		touchscreen-size-y = <2400>;
+	};
+};
+
 &i2c5 {
 	clock-frequency = <100000>;
 	status = "okay";
@@ -512,6 +539,13 @@
 		function = "mdp_vsync";
 		drive-strength = <2>;
 		bias-pull-down;
+	};
+
+	ts_active: ts-active-state {
+		pins = "gpio20", "gpio21";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-pull-up;
 	};
 };
 
