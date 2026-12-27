@@ -234,9 +234,10 @@
 		#address-cells = <1>;
 		#size-cells = <0>;
 		/*
-		 * The firmware sends no altmode orientation notifications; the
-		 * PMIC drives the CC orientation on GPIO 91 (stock
-		 * usb3phy_portselect, read by the stock redriver driver)
+		 * The firmware sends altmode notifications only for a DisplayPort
+		 * partner, none for a plain USB one; the PMIC drives the CC
+		 * orientation on GPIO 91 (stock usb3phy_portselect, read by the
+		 * stock redriver driver)
 		 */
 		orientation-gpios = <&tlmm 91 GPIO_ACTIVE_HIGH>;
 
@@ -1409,6 +1410,19 @@
 
 &mdss {
 	status = "okay";
+};
+
+&mdss_dp0 {
+	/*
+	 * DisplayPort alt mode on the USB-C port, through the QMP combo PHY
+	 * and the NB7VPQ904M redriver. The battery firmware reports the pin
+	 * assignment and HPD in altmode notifications.
+	 */
+	status = "okay";
+};
+
+&mdss_dp0_out {
+	data-lanes = <0 1>;
 };
 
 &mdss_dsi0 {
