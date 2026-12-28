@@ -532,6 +532,15 @@
 			regulator-max-microvolt = <1040000>;
 		};
 
+		/* WLAN internal 2.4 GHz PA (downstream vdd-wlan-ipa, 2.2 V) */
+		vreg_s3e_2p2: smps3 {
+			regulator-name = "vreg_s3e_2p2";
+			regulator-min-microvolt = <2208000>;
+			regulator-max-microvolt = <2208000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+			regulator-always-on;
+		};
+
 		vreg_l1e_0p8: ldo1 {
 			regulator-name = "vreg_l1e_0p8";
 			regulator-min-microvolt = <800000>;
