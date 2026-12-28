@@ -53,6 +53,29 @@
 	};
 };
 
+/*
+ * Hibern8 exit fails with PA errors at CX nom or below on SM8475, so every
+ * UFS host OPP votes nom_l1. The vote is dropped while the host is runtime
+ * suspended and restored before the link leaves Hibern8.
+ */
+&ufs_mem_hc {
+	required-opps = <&rpmhpd_opp_nom_l1>;
+};
+
+&ufs_opp_table {
+	opp-75000000 {
+		required-opps = <&rpmhpd_opp_nom_l1>;
+	};
+
+	opp-150000000 {
+		required-opps = <&rpmhpd_opp_nom_l1>;
+	};
+
+	opp-300000000 {
+		required-opps = <&rpmhpd_opp_nom_l1>;
+	};
+};
+
 &camcc {
 	compatible = "qcom,sm8475-camcc";
 };
