@@ -1002,6 +1002,7 @@
 		clocks = <&camcc CAM_CC_MCLK1_CLK>;
 		assigned-clocks = <&camcc CAM_CC_MCLK1_CLK>;
 		assigned-clock-rates = <19200000>;
+		power-domains = <&camcc TITAN_TOP_GDSC>;
 		pinctrl-0 = <&cam_mclk1_default>;
 		pinctrl-names = "default";
 		reset-gpios = <&tlmm 24 GPIO_ACTIVE_LOW>;
@@ -1044,6 +1045,7 @@
 		clocks = <&camcc CAM_CC_MCLK2_CLK>;
 		assigned-clocks = <&camcc CAM_CC_MCLK2_CLK>;
 		assigned-clock-rates = <19200000>;
+		power-domains = <&camcc TITAN_TOP_GDSC>;
 		pinctrl-0 = <&cam_mclk2_default>;
 		pinctrl-names = "default";
 		reset-gpios = <&tlmm 117 GPIO_ACTIVE_LOW>;
@@ -1075,6 +1077,7 @@
 		clocks = <&camcc CAM_CC_MCLK5_CLK>;
 		assigned-clocks = <&camcc CAM_CC_MCLK5_CLK>;
 		assigned-clock-rates = <19200000>;
+		power-domains = <&camcc TITAN_TOP_GDSC>;
 		pinctrl-0 = <&cam_mclk5_default>;
 		pinctrl-names = "default";
 		reset-gpios = <&tlmm 118 GPIO_ACTIVE_LOW>;
