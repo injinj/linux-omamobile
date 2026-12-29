@@ -280,8 +280,16 @@ static const struct drm_panel_funcs e667_panel_funcs = {
 static int e667_bl_update_status(struct backlight_device *bl)
 {
 	struct mipi_dsi_device *dsi = bl_get_data(bl);
+	struct everdisplay_e667 *ctx = mipi_dsi_get_drvdata(dsi);
 	u16 brightness = backlight_get_brightness(bl);
 	int ret;
+
+	/*
+	 * The DSI host refuses commands while it is powered off. Keep the
+	 * value; drm_panel_enable() applies it through backlight_enable().
+	 */
+	if (!ctx->panel.enabled)
+		return 0;
 
 	dsi->mode_flags &= ~MIPI_DSI_MODE_LPM;
 	ret = mipi_dsi_dcs_set_display_brightness_large(dsi, brightness);
