@@ -571,6 +571,8 @@ patternProperties:
     description: NI Ettus Research
   "^eukrea,.*":
     description: Eukréa Electromatique
+  "^everdisplay,.*":
+    description: EverDisplay Optronics (Shanghai) Co., Ltd.
   "^everest,.*":
     description: Everest Semiconductor Co. Ltd.
   "^everspin,.*":
