@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: GPL-2.0-only OR BSD-2-Clause
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/display/panel/everdisplay,e667.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: EverDisplay E667 6.67" 1080x2400 AMOLED DSI Panel
+
+maintainers:
+  - Chris Anderson <gchrisanderson@gmail.com>
+
+description:
+  EverDisplay E667 is a 6.67 inch 1080x2400 command-mode AMOLED panel with
+  DSC, driven over four DSI data lanes. It is used in the Solana Saga.
+
+allOf:
+  - $ref: panel-common.yaml#
+
+properties:
+  compatible:
+    const: everdisplay,e667
+
+  reg:
+    maxItems: 1
+    description: DSI virtual channel
+
+  vddio-supply:
+    description: 1.8 V I/O supply
+
+  vci-supply:
+    description: 3.0 V analog supply
+
+  port: true
+  reset-gpios: true
+
+required:
+  - compatible
+  - reg
+  - vddio-supply
+  - vci-supply
+  - reset-gpios
+  - port
+
+additionalProperties: false
+
+examples:
+  - |
+    #include <dt-bindings/gpio/gpio.h>
+
+    dsi {
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        panel@0 {
+            compatible = "everdisplay,e667";
+            reg = <0>;
+
+            reset-gpios = <&tlmm 0 GPIO_ACTIVE_LOW>;
+
+            vddio-supply = <&vreg_l12c_1p8>;
+            vci-supply = <&vreg_l13c_3p0>;
+
+            port {
+                panel0_in: endpoint {
+                    remote-endpoint = <&mdss_dsi0_out>;
+                };
+            };
+        };
+    };
+...
