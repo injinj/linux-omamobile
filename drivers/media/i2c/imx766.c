@@ -37,6 +37,7 @@
 #define IMX766_REG_FLL			CCI_REG16(0x0340)
 #define IMX766_REG_TEST_PATTERN		CCI_REG16(0x0600)
 
+#define IMX766_IDENTIFY_TRIES		3
 #define IMX766_INCLK_RATE		(19200 * HZ_PER_KHZ)
 #define IMX766_NATIVE_WIDTH		8192
 #define IMX766_NATIVE_HEIGHT		6144
@@ -501,12 +502,52 @@ out:
 	return ret;
 }
 
+/*
+ * On rare boots the sensor does not acknowledge the first chip ID read
+ * after power-up; a power cycle brings it back. Power the sensor on and
+ * retry I/O errors after a power cycle, but fail at once on a wrong ID.
+ * The sensor is left powered on success and off on failure.
+ */
+static int imx766_identify(struct imx766 *imx)
+{
+	u64 id = 0;
+	int ret, i;
+
+	for (i = 0; i < IMX766_IDENTIFY_TRIES; i++) {
+		if (i) {
+			dev_warn(imx->dev,
+				 "chip id read failed (%d), power cycling\n", ret);
+			msleep(20);
+		}
+		ret = imx766_power_on(imx->dev);
+		if (ret)
+			return ret;
+		ret = cci_read(imx->cci, IMX766_REG_CHIP_ID, &id, NULL);
+		if (!ret)
+			break;
+		imx766_power_off(imx->dev);
+	}
+	if (ret)
+		return dev_err_probe(imx->dev, ret, "chip id read\n");
+
+	if (id != IMX766_CHIP_ID) {
+		imx766_power_off(imx->dev);
+		return dev_err_probe(imx->dev, -ENODEV,
+				     "chip id 0x%llx, expected 0x%x\n", id,
+				     IMX766_CHIP_ID);
+	}
+
+	if (i)
+		dev_info(imx->dev, "chip id read after %d power cycle(s)\n", i);
+
+	return 0;
+}
+
 static int imx766_probe(struct i2c_client *client)
 {
 	struct device *dev = &client->dev;
 	struct imx766 *imx;
 	unsigned int i;
-	u64 id;
 	int ret;
 
 	imx = devm_kzalloc(dev, sizeof(*imx), GFP_KERNEL);
@@ -543,17 +584,9 @@ static int imx766_probe(struct i2c_client *client)
 	if (IS_ERR(imx->reset))
 		return dev_err_probe(dev, PTR_ERR(imx->reset), "reset\n");
 
-	ret = imx766_power_on(dev);
+	ret = imx766_identify(imx);
 	if (ret)
 		return ret;
-
-	ret = cci_read(imx->cci, IMX766_REG_CHIP_ID, &id, NULL);
-	if (ret || id != IMX766_CHIP_ID) {
-		ret = dev_err_probe(dev, ret ?: -ENODEV,
-				    "chip id 0x%llx, expected 0x%x\n", id,
-				    IMX766_CHIP_ID);
-		goto err_power;
-	}
 
 	imx->mode = &imx766_modes[0];
 	ret = imx766_init_ctrls(imx);
@@ -582,7 +615,7 @@ static int imx766_probe(struct i2c_client *client)
 		goto err_pm;
 
 	pm_runtime_idle(dev);
-	dev_info(dev, "IMX766 (0x%04llx) probed\n", id);
+	dev_info(dev, "IMX766 (0x%04x) probed\n", IMX766_CHIP_ID);
 	return 0;
 
 err_pm:
