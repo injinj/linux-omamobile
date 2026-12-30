@@ -1574,8 +1574,13 @@ void ucsi_connector_change(struct ucsi *ucsi, u8 num)
 
 	con = &ucsi->connector[num - 1];
 
+	/*
+	 * The handler switches the port's PHY, mux and retimer, which may be
+	 * powered down during system suspend. Glue drivers can still get events
+	 * then, so hold them on a freezable workqueue until devices are back.
+	 */
 	if (!test_and_set_bit(EVENT_PENDING, &ucsi->flags))
-		schedule_work(&con->work);
+		queue_work(system_freezable_wq, &con->work);
 }
 EXPORT_SYMBOL_GPL(ucsi_connector_change);
 
