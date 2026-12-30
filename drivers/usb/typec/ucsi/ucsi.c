@@ -1491,7 +1491,13 @@ static void ucsi_handle_connector_change(struct work_struct *work)
 			complete(&con->complete);
 	}
 
-	if (change & UCSI_CONSTAT_CONNECT_CHANGE) {
+	/*
+	 * Events that arrive while one is pending are merged, and the status
+	 * read here only has the latest change bits. Compare the connection with
+	 * the registered partner too, so that a merged connect is not lost.
+	 */
+	if ((change & UCSI_CONSTAT_CONNECT_CHANGE) ||
+	    !!UCSI_CONSTAT(con, CONNECTED) != !!con->partner) {
 		typec_set_pwr_role(con->port, role);
 		ucsi_port_psy_changed(con);
 		ucsi_partner_change(con);
