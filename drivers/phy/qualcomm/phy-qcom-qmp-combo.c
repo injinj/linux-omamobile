@@ -4229,6 +4229,12 @@ static int qmp_combo_usb_power_on(struct phy *phy)
 	unsigned int val;
 	int ret;
 
+	/*
+	 * qmp_combo_usb_power_off() clears this, and qmp_combo_com_init() does
+	 * not set it again while DP keeps the common block initialized.
+	 */
+	qphy_setbits(pcs, cfg->regs[QPHY_PCS_POWER_DOWN_CONTROL], SW_PWRDN);
+
 	qmp_configure(qmp->dev, serdes, cfg->serdes_tbl, cfg->serdes_tbl_num);
 
 	/* Tx, Rx, and PCS configurations */
