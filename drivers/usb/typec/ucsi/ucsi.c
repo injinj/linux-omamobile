@@ -1498,6 +1498,13 @@ static void ucsi_handle_connector_change(struct work_struct *work)
 	 */
 	if ((change & UCSI_CONSTAT_CONNECT_CHANGE) ||
 	    !!UCSI_CONSTAT(con, CONNECTED) != !!con->partner) {
+		/*
+		 * A disconnect and the next connect can be merged as well. The
+		 * registered partner is then the previous one.
+		 */
+		if (UCSI_CONSTAT(con, CONNECTED))
+			ucsi_unregister_partner(con);
+
 		typec_set_pwr_role(con->port, role);
 		ucsi_port_psy_changed(con);
 		ucsi_partner_change(con);
