@@ -1452,9 +1452,13 @@
 	status = "okay";
 };
 
-// Disabled for now until upstream DP merged
+/*
+ * DisplayPort alt mode on the USB-C port, through the QMP combo PHY; the
+ * WCD939x USBSS switches AUX to the SBU pins. The charger firmware reports
+ * the pin assignment and HPD in altmode notifications.
+ */
 &mdss_dp0 {
-	status = "disabled";
+	status = "okay";
 };
 
 &mdss_dp0_out {
