@@ -570,10 +570,13 @@ static void dwc3_qcom_set_role_notifier(struct dwc3 *dwc, enum usb_role next_rol
 		return;
 	}
 
-	if (qcom->current_role == USB_ROLE_DEVICE)
-		dwc3_qcom_vbus_override_enable(qcom, false);
-	else if (qcom->current_role != USB_ROLE_DEVICE)
-		dwc3_qcom_vbus_override_enable(qcom, true);
+	/*
+	 * VBUS is valid for the gadget in the device role only. With it set
+	 * and nothing connected, the D+ pull-up is on. It can power a device
+	 * that is plugged in next through its data line, and the Type-C port
+	 * then does not see VBUS at 0 V and never attaches as source.
+	 */
+	dwc3_qcom_vbus_override_enable(qcom, next_role == USB_ROLE_DEVICE);
 
 	pm_runtime_mark_last_busy(qcom->dev);
 	pm_runtime_put_sync(qcom->dev);
@@ -598,7 +601,9 @@ static void dwc3_qcom_run_stop_notifier(struct dwc3 *dwc, bool is_on)
 	if (!is_on)
 		return;
 
-	dwc3_qcom_vbus_override_enable(qcom, true);
+	/* With no cable, leave it to the next change to the device role */
+	if (qcom->current_role == USB_ROLE_DEVICE)
+		dwc3_qcom_vbus_override_enable(qcom, true);
 	pm_runtime_mark_last_busy(qcom->dev);
 }
 
