@@ -637,6 +637,29 @@ out_unlock:
 	return ret;
 }
 
+/*
+ * The Oplus firmware stops updating the battery status, charge type and power
+ * when the charger goes, so they go on describing the charging. Returns true
+ * if nothing feeds the phone; false as well if the firmware doesn't say.
+ */
+static bool qcom_battmgr_oplus_unplugged(struct qcom_battmgr *battmgr)
+{
+	bool unplugged = false;
+
+	if (!battmgr->oplus)
+		return false;
+
+	mutex_lock(&battmgr->lock);
+	if (!qcom_battmgr_request_property(battmgr, BATTMGR_USB_PROPERTY_GET,
+					   USB_ONLINE, 0) &&
+	    !qcom_battmgr_request_property(battmgr, BATTMGR_WLS_PROPERTY_GET,
+					   WLS_ONLINE, 0))
+		unplugged = !battmgr->usb.online && !battmgr->wireless.online;
+	mutex_unlock(&battmgr->lock);
+
+	return unplugged;
+}
+
 static int qcom_battmgr_bat_get_property(struct power_supply *psy,
 					 enum power_supply_property psp,
 					 union power_supply_propval *val)
@@ -659,9 +682,14 @@ static int qcom_battmgr_bat_get_property(struct power_supply *psy,
 	switch (psp) {
 	case POWER_SUPPLY_PROP_STATUS:
 		val->intval = battmgr->status.status;
+		if (val->intval != POWER_SUPPLY_STATUS_UNKNOWN &&
+		    qcom_battmgr_oplus_unplugged(battmgr))
+			val->intval = POWER_SUPPLY_STATUS_DISCHARGING;
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_TYPE:
 		val->intval = battmgr->info.charge_type;
+		if (qcom_battmgr_oplus_unplugged(battmgr))
+			val->intval = POWER_SUPPLY_CHARGE_TYPE_NONE;
 		break;
 	case POWER_SUPPLY_PROP_HEALTH:
 		val->intval = battmgr->status.health;
@@ -691,6 +719,8 @@ static int qcom_battmgr_bat_get_property(struct power_supply *psy,
 		val->intval = battmgr->status.current_now;
 		break;
 	case POWER_SUPPLY_PROP_POWER_NOW:
+		if (qcom_battmgr_oplus_unplugged(battmgr))
+			return -ENODATA;
 		val->intval = battmgr->status.power_now;
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_FULL_DESIGN:
@@ -2372,9 +2402,14 @@ static void qcom_battmgr_notification(struct qcom_battmgr *battmgr,
 		break;
 	case NOTIF_USB_PROPERTY:
 		power_supply_changed(battmgr->usb_psy);
+		/* The battery status depends on it, see above */
+		if (battmgr->oplus)
+			power_supply_changed(battmgr->bat_psy);
 		break;
 	case NOTIF_WLS_PROPERTY:
 		power_supply_changed(battmgr->wls_psy);
+		if (battmgr->oplus)
+			power_supply_changed(battmgr->bat_psy);
 		break;
 	default:
 		if (battmgr->oplus && notification >= OPLUS_NOTIF_FIRST &&
