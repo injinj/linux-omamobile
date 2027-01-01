@@ -31,18 +31,31 @@
  * OnePlus 13: the Type-C port role is a USB property of the Oplus charger
  * firmware, set through the battery manager.
  */
+#define BATTMGR_NOTIFICATION		0x07
 #define BATTMGR_USB_PROPERTY_SET	0x33
+#define OPLUS_NOTIF_OTG_ENABLE		0x50
+#define OPLUS_NOTIF_OTG_DISABLE		0x51
+#define OPLUS_USB_OTG_AP_ENABLE		17
 #define OPLUS_USB_TYPEC_MODE		22
+#define OPLUS_USB_OTG_VBUS_ENABLE	24
+#define OPLUS_USB_OTG_CURRENT_LIMIT	64
+#define OPLUS_OTG_CURRENT_LIMIT_MA	1250
 #define OPLUS_TYPEC_MODE_DRP		0
-#define OPLUS_TYPEC_MODE_DISABLE	3
+#define OPLUS_TYPEC_MODE_SOURCE	2
 #define OPLUS_DOCK_RESET_DELAY_MS	3000
 #define OPLUS_DOCK_RESTORE_DELAY_MS	5000
+#define OPLUS_DOCK_SETTLE_MS		10000
 
 struct oplus_usb_property_req_msg {
 	struct pmic_glink_hdr   hdr;
 	__le32                  battery;
 	__le32                  property;
 	__le32                  value;
+};
+
+struct oplus_notify_msg {
+	struct pmic_glink_hdr   hdr;
+	__le32                  notification;
 };
 
 struct ucsi_read_buf_req_msg {
@@ -99,9 +112,14 @@ struct pmic_glink_ucsi {
 
 	/* OnePlus 13 only, see pmic_glink_ucsi_oplus_dock_work() */
 	struct pmic_glink_client *battmgr_client;
+	struct work_struct otg_work;
+	struct work_struct vbus_work;
+	bool vbus_enable;
 	struct delayed_work dock_work;
 	bool dock_reset_done;
 	bool dock_restore;
+	bool dock_alt_mode;
+	unsigned long dock_reset_time;
 
 	u8 read_buf[UCSI_BUF_V2_SIZE];
 };
@@ -229,27 +247,45 @@ static void pmic_glink_ucsi_update_connector(struct ucsi_connector *con)
 	con->typec_cap.orientation_aware = true;
 }
 
-static int pmic_glink_ucsi_oplus_set_typec_mode(struct pmic_glink_ucsi *ucsi, u32 mode)
+static int pmic_glink_ucsi_oplus_set(struct pmic_glink_ucsi *ucsi, u32 property, u32 value)
 {
 	struct oplus_usb_property_req_msg req = {
 		.hdr.owner = cpu_to_le32(PMIC_GLINK_OWNER_BATTMGR),
 		.hdr.type = cpu_to_le32(MSG_TYPE_REQ_RESP),
 		.hdr.opcode = cpu_to_le32(BATTMGR_USB_PROPERTY_SET),
-		.property = cpu_to_le32(OPLUS_USB_TYPEC_MODE),
-		.value = cpu_to_le32(mode),
+		.property = cpu_to_le32(property),
+		.value = cpu_to_le32(value),
 	};
 
 	return pmic_glink_send(ucsi->battmgr_client, &req, sizeof(req));
 }
 
 /*
- * A dock that already supplies power when the OnePlus 13 attaches, which is
- * always so when booting docked, leaves the phone as power sink and USB
- * device. The data role is then swapped to host, and the PD firmware never
- * enters DisplayPort alt mode, so the monitor stays dark. Turning the Type-C
- * port off makes the firmware attach again, this time as host, and alt mode
- * is entered. Only the first such reset after boot has that effect, so do it
- * once.
+ * The stock driver does this on every start of the charger firmware. Until
+ * then the firmware does not offer the host role by itself.
+ */
+static void pmic_glink_ucsi_oplus_otg_work(struct work_struct *work)
+{
+	struct pmic_glink_ucsi *ucsi = container_of(work, struct pmic_glink_ucsi, otg_work);
+	int ret;
+
+	ret = pmic_glink_ucsi_oplus_set(ucsi, OPLUS_USB_OTG_AP_ENABLE, 1);
+	if (!ret)
+		ret = pmic_glink_ucsi_oplus_set(ucsi, OPLUS_USB_TYPEC_MODE,
+						OPLUS_TYPEC_MODE_DRP);
+	if (ret)
+		dev_err(ucsi->dev, "failed to enable OTG: %d\n", ret);
+}
+
+/*
+ * A dock that supplies power makes the OnePlus 13 attach as sink and device.
+ * The Oplus firmware then sends Discover Identity some 70 ms after the power
+ * contract, which the dock refuses because we are not the DFP. The firmware
+ * takes that as the final answer, and when the dock swaps us to host a moment
+ * later it does not look for alt modes again, so the monitor stays dark.
+ *
+ * Attach once more as source, which makes us the DFP from the start. Alt mode
+ * is entered then, and the dock swaps the power role so that it charges us.
  */
 static void pmic_glink_ucsi_oplus_dock_work(struct work_struct *work)
 {
@@ -258,18 +294,20 @@ static void pmic_glink_ucsi_oplus_dock_work(struct work_struct *work)
 	int ret;
 
 	if (ucsi->dock_restore) {
-		/* The firmware brings the port back by itself; make it explicit */
+		/* Be ready to attach as sink again after this dock is unplugged */
 		ucsi->dock_restore = false;
-		ret = pmic_glink_ucsi_oplus_set_typec_mode(ucsi, OPLUS_TYPEC_MODE_DRP);
+		ret = pmic_glink_ucsi_oplus_set(ucsi, OPLUS_USB_TYPEC_MODE, OPLUS_TYPEC_MODE_DRP);
 		if (ret)
 			dev_err(ucsi->dev, "failed to set the port back to DRP: %d\n", ret);
 		return;
 	}
 
+	ucsi->dock_reset_time = jiffies;
+	ucsi->dock_alt_mode = false;
 	ucsi->dock_reset_done = true;
 	ucsi->dock_restore = true;
-	ret = pmic_glink_ucsi_oplus_set_typec_mode(ucsi, OPLUS_TYPEC_MODE_DISABLE);
-	dev_info(ucsi->dev, "dock without alt mode, resetting the port: %d\n", ret);
+	ret = pmic_glink_ucsi_oplus_set(ucsi, OPLUS_USB_TYPEC_MODE, OPLUS_TYPEC_MODE_SOURCE);
+	dev_info(ucsi->dev, "dock without alt mode, attaching again as source: %d\n", ret);
 
 	queue_delayed_work(system_freezable_wq, &ucsi->dock_work,
 			   msecs_to_jiffies(OPLUS_DOCK_RESTORE_DELAY_MS));
@@ -280,8 +318,22 @@ static void pmic_glink_ucsi_oplus_check_dock(struct pmic_glink_ucsi *ucsi,
 {
 	u8 type = UCSI_CONSTAT(con, PARTNER_TYPE);
 
-	if (!ucsi->battmgr_client || ucsi->dock_reset_done)
+	if (!ucsi->battmgr_client)
 		return;
+
+	if (ucsi->dock_reset_done) {
+		/*
+		 * Attaching again disconnects too. It is over once alt mode
+		 * is active, or after a while if the dock has none.
+		 */
+		if (UCSI_CONSTAT(con, CONNECTED))
+			ucsi->dock_alt_mode |= UCSI_CONSTAT(con, PARTNER_FLAG_ALT_MODE);
+		else if (ucsi->dock_alt_mode ||
+			 time_after(jiffies, ucsi->dock_reset_time +
+					     msecs_to_jiffies(OPLUS_DOCK_SETTLE_MS)))
+			ucsi->dock_reset_done = false;
+		return;
+	}
 
 	/* We are host and sink on a PD partner, and no alt mode is active */
 	if (UCSI_CONSTAT(con, CONNECTED) &&
@@ -296,12 +348,53 @@ static void pmic_glink_ucsi_oplus_check_dock(struct pmic_glink_ucsi *ucsi,
 		cancel_delayed_work(&ucsi->dock_work);
 }
 
+/*
+ * When the phone becomes the power source, the firmware leaves it to the OS to
+ * switch VBUS on. Without it the partner sees no power, does not answer our
+ * Source Capabilities, and detaches.
+ */
+static void pmic_glink_ucsi_oplus_vbus_work(struct work_struct *work)
+{
+	struct pmic_glink_ucsi *ucsi = container_of(work, struct pmic_glink_ucsi, vbus_work);
+	bool enable = READ_ONCE(ucsi->vbus_enable);
+	int ret = 0;
+
+	if (enable)
+		ret = pmic_glink_ucsi_oplus_set(ucsi, OPLUS_USB_OTG_CURRENT_LIMIT,
+						OPLUS_OTG_CURRENT_LIMIT_MA);
+	if (!ret)
+		ret = pmic_glink_ucsi_oplus_set(ucsi, OPLUS_USB_OTG_VBUS_ENABLE, enable);
+	dev_info(ucsi->dev, "VBUS output %s: %d\n", enable ? "on" : "off", ret);
+}
+
 static void pmic_glink_ucsi_battmgr_callback(const void *data, size_t len, void *priv)
 {
+	struct pmic_glink_ucsi *ucsi = priv;
+	const struct oplus_notify_msg *msg = data;
+
+	if (len < sizeof(*msg) || le32_to_cpu(msg->hdr.opcode) != BATTMGR_NOTIFICATION)
+		return;
+
+	switch (le32_to_cpu(msg->notification)) {
+	case OPLUS_NOTIF_OTG_ENABLE:
+		WRITE_ONCE(ucsi->vbus_enable, true);
+		break;
+	case OPLUS_NOTIF_OTG_DISABLE:
+		WRITE_ONCE(ucsi->vbus_enable, false);
+		break;
+	default:
+		return;
+	}
+
+	schedule_work(&ucsi->vbus_work);
 }
 
 static void pmic_glink_ucsi_battmgr_pdr_notify(void *priv, int state)
 {
+	struct pmic_glink_ucsi *ucsi = priv;
+
+	if (state == SERVREG_SERVICE_STATE_UP)
+		schedule_work(&ucsi->otg_work);
 }
 
 static void pmic_glink_ucsi_connector_status(struct ucsi_connector *con)
@@ -509,6 +602,8 @@ static int pmic_glink_ucsi_probe(struct auxiliary_device *adev,
 
 	INIT_WORK(&ucsi->notify_work, pmic_glink_ucsi_notify);
 	INIT_WORK(&ucsi->register_work, pmic_glink_ucsi_register);
+	INIT_WORK(&ucsi->otg_work, pmic_glink_ucsi_oplus_otg_work);
+	INIT_WORK(&ucsi->vbus_work, pmic_glink_ucsi_oplus_vbus_work);
 	INIT_DELAYED_WORK(&ucsi->dock_work, pmic_glink_ucsi_oplus_dock_work);
 	init_completion(&ucsi->read_ack);
 	init_completion(&ucsi->write_ack);
@@ -568,8 +663,9 @@ static int pmic_glink_ucsi_probe(struct auxiliary_device *adev,
 		if (IS_ERR(client))
 			return PTR_ERR(client);
 
-		pmic_glink_client_register(client);
+		/* Registering can already report the firmware as up */
 		ucsi->battmgr_client = client;
+		pmic_glink_client_register(client);
 	}
 
 	ucsi->client = devm_pmic_glink_client_alloc(dev, PMIC_GLINK_OWNER_USBC,
@@ -600,6 +696,8 @@ static void pmic_glink_ucsi_remove(struct auxiliary_device *adev)
 
 	/* After ucsi_unregister(), which ends the connector status updates */
 	disable_delayed_work_sync(&ucsi->dock_work);
+	disable_work_sync(&ucsi->otg_work);
+	disable_work_sync(&ucsi->vbus_work);
 }
 
 static const struct auxiliary_device_id pmic_glink_ucsi_id_table[] = {
